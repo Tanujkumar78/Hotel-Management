@@ -1,66 +1,191 @@
-import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { Component, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-
-
+import { RouterLink } from '@angular/router';
+import { Patient } from '../../core/models/hospital.models';
+import { NotificationService } from '../../core/services/notification.service';
 import { PatientService } from '../../services/patient';
-import { UserService } from '../../services/user';
-import { map } from 'rxjs';
-import { Router } from '@angular/router';
 
 @Component({
   selector: 'app-patients',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, RouterLink],
   templateUrl: './patient.html',
-  styleUrls: ['./patient.css']
+  styleUrls: ['./patient.css'],
 })
 export class PatientsComponent implements OnInit {
-  patients: any[] = [];
+  patients: Patient[] = [];
+  searchTerm = '';
   newPatient = {
     name: '',
-    age: '',
-    email:'',
+    age: null as number | null,
+    email: '',
     gender: '',
     phone: '',
     bloodGroup: '',
-    role:'patient',
-     password:''
+    password: '',
   };
 
-  constructor(private patientService: UserService,private router: Router) {}
+  editingPatient: Patient | null = null;
+  editForm = {
+    name: '',
+    age: 0,
+    gender: '',
+    phone: '',
+    bloodGroup: '',
+  };
+  savingEdit = false;
 
-  ngOnInit() {
+  loading = true;
+  submitting = false;
+
+  constructor(
+    private readonly patientService: PatientService,
+    private readonly notification: NotificationService,
+  ) {}
+
+  ngOnInit(): void {
     this.loadPatients();
   }
 
-  loadPatients() {
-   this.patientService.getUsers()
-  .pipe(
-    map((data: any[]) => data.filter(user => user.role === 'patient'))
-  )
-  .subscribe(filteredPatients => {
-    this.patients = filteredPatients;
-    console.log('Patients:', this.patients);
-  });
+  get filteredPatients(): Patient[] {
+    const q = this.searchTerm.trim().toLowerCase();
+    if (!q) return this.patients;
+    return this.patients.filter(
+      (p) =>
+        p.name.toLowerCase().includes(q) ||
+        p.email.toLowerCase().includes(q) ||
+        p.phone.toLowerCase().includes(q) ||
+        p.bloodGroup.toLowerCase().includes(q),
+    );
   }
 
-  addPatient() {
-    if (!this.newPatient.name || !this.newPatient.age || !this.newPatient.phone) {
-      alert('Please fill all required fields');
-       this.newPatient.password= this.newPatient.email.split('@')[0] ;
-      return;
-    }
-    
- 
-
-    this.patientService.addUser(this.newPatient).subscribe(() => {
-      this.patients.push(this.newPatient);
-       
-      this.newPatient = { name: '', age: '', gender: '', phone: '', bloodGroup: '', role:'patient', password:'' , email:''};
+  loadPatients(): void {
+    this.loading = true;
+    this.patientService.getPatients().subscribe({
+      next: (data) => {
+        this.patients = data;
+        this.loading = false;
+      },
+      error: (err) => {
+        this.notification.error(err?.error?.message || 'Failed to load patients.');
+        this.loading = false;
+      },
     });
   }
-    goBack() {
-     this.router.navigate(['dashboard/admin']);
+
+  addPatient(): void {
+    if (
+      !this.newPatient.name.trim() ||
+      !this.newPatient.email.trim() ||
+      this.newPatient.age === null ||
+      !this.newPatient.phone.trim()
+    ) {
+      this.notification.warning(
+        'Please fill in Name, Email, Age, and Phone.',
+        'Missing Fields',
+      );
+      return;
+    }
+
+    this.submitting = true;
+
+    this.patientService
+      .addPatient({
+        name: this.newPatient.name.trim(),
+        email: this.newPatient.email.trim(),
+        age: Number(this.newPatient.age),
+        gender: this.newPatient.gender || 'Unspecified',
+        phone: this.newPatient.phone.trim(),
+        bloodGroup: this.newPatient.bloodGroup || '',
+        password: this.newPatient.password.trim() || undefined,
+      })
+      .subscribe({
+        next: (created) => {
+          this.submitting = false;
+          this.patients = [created, ...this.patients];
+          this.notification.success(`Added patient ${created.name}.`, 'Patient Added');
+          this.newPatient = {
+            name: '',
+            age: null,
+            email: '',
+            gender: '',
+            phone: '',
+            bloodGroup: '',
+            password: '',
+          };
+        },
+        error: (err) => {
+          this.submitting = false;
+          const msg = err?.error?.message;
+          this.notification.error(
+            Array.isArray(msg) ? msg.join(', ') : msg || 'Failed to add patient.',
+          );
+        },
+      });
+  }
+
+  openEdit(patient: Patient): void {
+    this.editingPatient = patient;
+    this.editForm = {
+      name: patient.name,
+      age: patient.age,
+      gender: patient.gender,
+      phone: patient.phone,
+      bloodGroup: patient.bloodGroup,
+    };
+  }
+
+  closeEdit(): void {
+    this.editingPatient = null;
+  }
+
+  saveEdit(): void {
+    if (!this.editingPatient) return;
+    this.savingEdit = true;
+
+    this.patientService
+      .updatePatient(this.editingPatient.id, {
+        name: this.editForm.name.trim(),
+        age: Number(this.editForm.age),
+        gender: this.editForm.gender,
+        phone: this.editForm.phone.trim(),
+        bloodGroup: this.editForm.bloodGroup,
+      })
+      .subscribe({
+        next: (updated) => {
+          this.savingEdit = false;
+          const idx = this.patients.findIndex((p) => p.id === updated.id);
+          if (idx !== -1) this.patients[idx] = updated;
+          this.notification.success(`Updated ${updated.name}.`, 'Saved');
+          this.editingPatient = null;
+        },
+        error: (err) => {
+          this.savingEdit = false;
+          this.notification.error(err?.error?.message || 'Failed to update patient.');
+        },
+      });
+  }
+
+  async deletePatient(patient: Patient): Promise<void> {
+    const confirmed = await this.notification.confirm({
+      title: 'Delete Patient',
+      message: `Are you sure you want to delete "${patient.name}" and all of their appointments? This cannot be undone.`,
+      confirmText: 'Delete Patient',
+      cancelText: 'Cancel',
+      tone: 'danger',
+    });
+
+    if (!confirmed) return;
+
+    this.patientService.deletePatient(patient.id).subscribe({
+      next: () => {
+        this.patients = this.patients.filter((p) => p.id !== patient.id);
+        this.notification.success(`Removed patient ${patient.name}.`, 'Deleted');
+      },
+      error: (err) => {
+        this.notification.error(err?.error?.message || 'Failed to delete patient.');
+      },
+    });
   }
 }

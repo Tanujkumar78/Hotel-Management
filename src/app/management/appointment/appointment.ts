@@ -1,216 +1,292 @@
+import { CommonModule } from '@angular/common';
 import { Component, OnInit } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
+import {
+  Appointment,
+  AppointmentStatus,
+  AvailabilityResponse,
+  Doctor,
+  HospitalLocation,
+  Patient,
+  PaymentStatus,
+  Prescription,
+} from '../../core/models/hospital.models';
+import { NotificationService } from '../../core/services/notification.service';
 import { AppointmentService } from '../../services/appointment';
 import { DoctorService } from '../../services/doctor';
+import { LocationService } from '../../services/location';
 import { PatientService } from '../../services/patient';
-import { FormsModule } from '@angular/forms';
-import { CommonModule } from '@angular/common';
-import { UserService } from '../../services/user';
-import { map } from 'rxjs';
-import { Router } from '@angular/router';
-
-
-interface Appointment {
-  id: number;
-  patientId: string;
-  patientName: string;
-  patientEmail: string;
-  doctorId: string;
-  doctorName: string;
-  doctorEmail: string;
-  date: string;
-  timeSlot: string;
-  status: 'Scheduled' | 'Completed';
-}
-
-interface Doctor {
-  id: string;
-  name: string;
-  email: string;
-  specialization: string;
-  phone: string;
-  fee: number;
-}
-
-interface Patient {
-  id: string;
-  name: string;
-  email: string;
-  age: number;
-  gender: string;
-  phone: string;
-  bloodGroup: string;
-}
+import { PrescriptionService } from '../../services/prescription';
 
 @Component({
   selector: 'app-appointment',
   standalone: true,
-  imports: [FormsModule, CommonModule],
+  imports: [FormsModule, CommonModule, RouterLink],
   templateUrl: './appointment.html',
   styleUrls: ['./appointment.css'],
 })
 export class AppointmentComponent implements OnInit {
   appointments: Appointment[] = [];
+  locations: HospitalLocation[] = [];
   doctors: Doctor[] = [];
   patients: Patient[] = [];
+  selectedLocationId = '';
   selectedDoctor: Doctor | null = null;
-  errorMessage: string = '';
-  minDate: string = new Date().toISOString().split('T')[0];
+  statusFilter: 'All' | AppointmentStatus = 'All';
 
+  minDate = new Date().toISOString().split('T')[0];
   newAppointment = {
     patientId: '',
     doctorId: '',
     date: '',
     timeSlot: '',
-    status: 'Scheduled' as const,
+    notes: '',
   };
 
-  constructor(
-    private appointmentService: AppointmentService,
-    private doctorService: UserService,
-    private router: Router
-  ) { }
+  availability: AvailabilityResponse | null = null;
+  checkingAvailability = false;
+  activePrescription: Prescription | null = null;
 
-  ngOnInit() {
+  loading = true;
+  submitting = false;
+
+  constructor(
+    private readonly appointmentService: AppointmentService,
+    private readonly doctorService: DoctorService,
+    private readonly patientService: PatientService,
+    private readonly locationService: LocationService,
+    private readonly prescriptionService: PrescriptionService,
+    private readonly notification: NotificationService,
+  ) {}
+
+  ngOnInit(): void {
+    this.loadLocations();
     this.loadDoctors();
     this.loadPatients();
     this.loadAppointments();
   }
 
-  
-  loadDoctors() {
-    this.doctorService.getUsers()
-      .pipe(
-        map((data: any[]) => data.filter(user => user.role === 'doctor'))
-      )
-      .subscribe(filteredPatients => {
-        this.doctors = filteredPatients;
-      });
+  get filteredDoctors(): Doctor[] {
+    if (!this.selectedLocationId) return this.doctors;
+    return this.doctors.filter((d) => d.locationId === this.selectedLocationId);
   }
 
-  
-  loadPatients() {
-    this.doctorService.getUsers()
-      .pipe(
-        map((data: any[]) => data.filter(user => user.role === 'patient'))
-      )
-      .subscribe(filteredPatients => {
-        this.patients = filteredPatients;
-        console.log('Patients:', this.patients);
-      });
-
+  get filteredAppointments(): Appointment[] {
+    if (this.statusFilter === 'All') return this.appointments;
+    return this.appointments.filter((a) => a.status === this.statusFilter);
   }
 
-
-  loadAppointments() {
-    this.appointmentService.getAppointments().subscribe((data) => {
-      this.appointments = data;
+  loadLocations(): void {
+    this.locationService.getLocations(true).subscribe({
+      next: (data) => (this.locations = data),
     });
   }
 
- 
-  validateAppointment(): string | null {
-    if (!this.newAppointment.patientId || !this.newAppointment.doctorId ||
-      !this.newAppointment.date || !this.newAppointment.timeSlot) {
-      return 'Please fill in all required fields';
-    }
-
-    
-    const selectedDate = new Date(this.newAppointment.date);
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    if (selectedDate < today) {
-      return 'Cannot book appointments for past dates';
-    }
-
-    
-    const existingAppointment = this.appointments.find(app =>
-      app.doctorId === this.newAppointment.doctorId &&
-      app.date === this.newAppointment.date &&
-      app.timeSlot === this.newAppointment.timeSlot
-    );
-
-    if (existingAppointment) {
-      return 'This time slot is already booked for the selected doctor';
-    }
-
-    return null;
+  loadDoctors(): void {
+    this.doctorService.getDoctors().subscribe({
+      next: (data) => (this.doctors = data),
+    });
   }
 
-  
-  addAppointment() {
-    this.errorMessage = '';
-    const validationError = this.validateAppointment();
-    if (validationError) {
-      this.errorMessage = validationError;
-      return;
-    }
+  loadPatients(): void {
+    this.patientService.getPatients().subscribe({
+      next: (data) => (this.patients = data),
+    });
+  }
 
-    const patient = this.patients.find((p) => p.id === this.newAppointment.patientId);
-    const doctor = this.doctors.find((d) => d.id === this.newAppointment.doctorId);
-
-    if (!patient || !doctor) {
-      this.errorMessage = 'Invalid patient or doctor selection';
-      return;
-    }
-
-    const appointment: any = {
-      patientId: patient.id,
-      patientName: patient.name,
-      patientEmail: patient.email || '',
-      doctorId: doctor.id,
-      doctorName: doctor.name,
-      doctorEmail: doctor.email || '',
-      date: this.newAppointment.date,
-      timeSlot: this.newAppointment.timeSlot,
-      status: 'Scheduled'
-    };
-
-    this.appointmentService.addAppointment(appointment).subscribe({
-      next: () => {
-        this.loadAppointments();
-        this.newAppointment = {
-          patientId: '',
-          doctorId: '',
-          date: '',
-          timeSlot: '',
-          status: 'Scheduled'
-        };
-        this.errorMessage = '';
-        alert('Appointment created successfully!');
+  loadAppointments(): void {
+    this.loading = true;
+    this.appointmentService.getAppointments().subscribe({
+      next: (data) => {
+        this.appointments = data;
+        this.loading = false;
       },
-      error: (error) => {
-        this.errorMessage = 'Failed to create appointment. Please try again.';
-        console.error('Error creating appointment:', error);
-      }
+      error: (err) => {
+        this.notification.error(
+          err?.error?.message || 'Failed to load appointments.',
+        );
+        this.loading = false;
+      },
     });
   }
 
-
-
-  
-  updateStatus(app: any, newStatus: string) {
-    const updated = { ...app, status: newStatus };
-    this.appointmentService.updateAppointment(app.id, updated).subscribe(() => {
-      this.loadAppointments();
-      app.status = newStatus;
-      localStorage.setItem('appointments', JSON.stringify(this.appointments));
-    });
+  onLocationChange(): void {
+    this.newAppointment.doctorId = '';
+    this.newAppointment.timeSlot = '';
+    this.selectedDoctor = null;
+    this.availability = null;
   }
 
-  
-  deleteAppointment(id: number) {
-    if (confirm('Are you sure you want to delete this appointment?')) {
-      this.appointmentService.deleteAppointment(id).subscribe(() => {
-        this.loadAppointments();
-      });
+  onDoctorOrDateChange(): void {
+    this.selectedDoctor =
+      this.doctors.find((d) => d.id === this.newAppointment.doctorId) || null;
+    this.newAppointment.timeSlot = '';
+    this.availability = null;
+
+    if (this.newAppointment.doctorId && this.newAppointment.date) {
+      this.checkingAvailability = true;
+      this.appointmentService
+        .getAvailability(this.newAppointment.doctorId, this.newAppointment.date)
+        .subscribe({
+          next: (res) => {
+            this.availability = res;
+            this.checkingAvailability = false;
+          },
+          error: () => {
+            this.checkingAvailability = false;
+          },
+        });
     }
   }
 
-  onSelection(event: any) {
-    const selectedId = event.target.value;
-    this.selectedDoctor = this.doctors.find(d => d.id === selectedId) || null;
+  isSlotBooked(slot: string): boolean {
+    return Boolean(this.availability?.bookedSlots.includes(slot));
   }
-  goBack() {
-     this.router.navigate(['dashboard/admin']);
+
+  selectSlot(slot: string): void {
+    if (!this.availability?.available || this.isSlotBooked(slot)) return;
+    this.newAppointment.timeSlot = slot;
+  }
+
+  addAppointment(): void {
+    if (
+      !this.newAppointment.patientId ||
+      !this.newAppointment.doctorId ||
+      !this.newAppointment.date ||
+      !this.newAppointment.timeSlot
+    ) {
+      this.notification.warning(
+        'Please select patient, doctor, date, and available time slot.',
+        'Missing Fields',
+      );
+      return;
+    }
+
+    this.submitting = true;
+    this.appointmentService
+      .addAppointment({
+        patientId: this.newAppointment.patientId,
+        doctorId: this.newAppointment.doctorId,
+        locationId:
+          this.selectedLocationId ||
+          this.selectedDoctor?.locationId ||
+          undefined,
+        date: this.newAppointment.date,
+        timeSlot: this.newAppointment.timeSlot,
+        notes: this.newAppointment.notes.trim() || undefined,
+      })
+      .subscribe({
+        next: (created) => {
+          this.submitting = false;
+          this.appointments = [created, ...this.appointments];
+          this.newAppointment = {
+            patientId: '',
+            doctorId: '',
+            date: '',
+            timeSlot: '',
+            notes: '',
+          };
+          this.selectedDoctor = null;
+          this.availability = null;
+          this.notification.success(
+            'Appointment created successfully!',
+            'Scheduled',
+          );
+        },
+        error: (err) => {
+          this.submitting = false;
+          const msg = err?.error?.message;
+          this.notification.error(
+            Array.isArray(msg)
+              ? msg.join(', ')
+              : msg || 'Failed to create appointment.',
+          );
+        },
+      });
+  }
+
+  updateStatus(app: Appointment, newStatus: AppointmentStatus): void {
+    this.appointmentService
+      .updateAppointment(app.id, { status: newStatus })
+      .subscribe({
+        next: (updated) => {
+          app.status = updated.status;
+          this.notification.success(
+            `Appointment status updated to ${updated.status}.`,
+            'Status Updated',
+          );
+        },
+        error: (err) => {
+          this.notification.error(
+            err?.error?.message || 'Failed to update status.',
+          );
+        },
+      });
+  }
+
+  togglePayment(app: Appointment): void {
+    const nextStatus: PaymentStatus =
+      app.paymentStatus === 'Paid' ? 'Pending' : 'Paid';
+    this.appointmentService.updatePayment(app.id, nextStatus).subscribe({
+      next: (updated) => {
+        app.paymentStatus = updated.paymentStatus;
+        app.paidAt = updated.paidAt;
+        this.notification.success(
+          `Billing updated to ${updated.paymentStatus}.`,
+          'Billing Updated',
+        );
+      },
+      error: (err) => {
+        this.notification.error(
+          err?.error?.message || 'Failed to update payment status.',
+        );
+      },
+    });
+  }
+
+  viewPrescription(app: Appointment): void {
+    this.prescriptionService.getByAppointment(app.id).subscribe({
+      next: (rx) => {
+        if (!rx) {
+          this.notification.info('No prescription issued yet.');
+          return;
+        }
+        this.activePrescription = rx;
+      },
+      error: (err) => {
+        this.notification.error(
+          err?.error?.message || 'Could not load prescription.',
+        );
+      },
+    });
+  }
+
+  closePrescription(): void {
+    this.activePrescription = null;
+  }
+
+  async deleteAppointment(app: Appointment): Promise<void> {
+    const confirmed = await this.notification.confirm({
+      title: 'Delete Appointment',
+      message: `Are you sure you want to delete the appointment for ${app.patientName} with ${app.doctorName} on ${app.date}?`,
+      confirmText: 'Delete Appointment',
+      cancelText: 'Cancel',
+      tone: 'danger',
+    });
+
+    if (!confirmed) return;
+
+    this.appointmentService.deleteAppointment(app.id).subscribe({
+      next: () => {
+        this.appointments = this.appointments.filter((a) => a.id !== app.id);
+        this.notification.success('Appointment deleted.', 'Deleted');
+      },
+      error: (err) => {
+        this.notification.error(
+          err?.error?.message || 'Failed to delete appointment.',
+        );
+      },
+    });
   }
 }

@@ -1,32 +1,229 @@
-<div class="dashboard-container">
-  <nav class="sidebar">
-    <a  (click)="m()">Patient Management</a>
-    
-    <a (click)="n()">Doctor Management</a>
-    
-    <a (click)="o()">Appointment Management</a>
-      
-  </nav>
+<div class="min-h-dvh bg-slate-100 flex flex-col md:flex-row">
+  <!-- Sidebar -->
+  <aside class="w-full md:w-64 bg-slate-900 text-slate-200 flex flex-col shrink-0">
+    <div class="p-5 border-b border-slate-800 flex items-center justify-between md:block">
+      <div>
+        <span class="text-xs font-semibold uppercase tracking-wider text-sky-400">Hospital Admin</span>
+        <h1 class="text-lg font-bold text-white mt-0.5">CarePortal</h1>
+      </div>
+      <div class="flex items-center gap-2 md:hidden">
+        <a
+          routerLink="/profile"
+          class="px-3 py-1.5 rounded-lg bg-slate-800 text-slate-200 text-xs font-semibold"
+        >
+          Profile
+        </a>
+        <button
+          (click)="logout()"
+          class="px-3 py-1.5 rounded-lg bg-red-500/20 text-red-200 text-xs font-semibold border border-red-400/30 cursor-pointer"
+        >
+          Logout
+        </button>
+      </div>
+    </div>
 
-  <header class="header">
-    <div class="header-text">
-      <h2>Admin Dashboard</h2>
-      <p class="header-sub">Welcome back! Here's your overview.</p>
-    </div>
-    <button class="logout-btn" (click)="logout()">Logout</button>
-  </header>
+    <nav class="p-3 flex md:flex-col gap-1.5 overflow-x-auto">
+      <a
+        routerLink="/dashboard/admin"
+        routerLinkActive="bg-sky-600 text-white"
+        class="px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-300 hover:bg-slate-800 hover:text-white transition whitespace-nowrap"
+      >
+        Overview
+      </a>
+      <a
+        routerLink="/management/location"
+        routerLinkActive="bg-sky-600 text-white"
+        class="px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-300 hover:bg-slate-800 hover:text-white transition whitespace-nowrap"
+      >
+        Locations & Branches
+      </a>
+      <a
+        routerLink="/management/patient"
+        routerLinkActive="bg-sky-600 text-white"
+        class="px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-300 hover:bg-slate-800 hover:text-white transition whitespace-nowrap"
+      >
+        Patient Management
+      </a>
+      <a
+        routerLink="/management/doctor"
+        routerLinkActive="bg-sky-600 text-white"
+        class="px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-300 hover:bg-slate-800 hover:text-white transition whitespace-nowrap"
+      >
+        Doctor Management
+      </a>
+      <a
+        routerLink="/management/appointment"
+        routerLinkActive="bg-sky-600 text-white"
+        class="px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-300 hover:bg-slate-800 hover:text-white transition whitespace-nowrap"
+      >
+        Appointments & Billing
+      </a>
+      <a
+        routerLink="/profile"
+        routerLinkActive="bg-sky-600 text-white"
+        class="px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-300 hover:bg-slate-800 hover:text-white transition whitespace-nowrap"
+      >
+        Profile & Password
+      </a>
+    </nav>
 
-  <section class="stats">
-    <div class="card">
-      <div class="card-label">Total Patients</div>
-      <div class="card-number">{{ totalPatients }}</div>
-      <div class="card-caption">Registered patients</div>
+    <div class="hidden md:block mt-auto p-4 border-t border-slate-800">
+      <div class="mb-3">
+        <p class="text-xs text-slate-400">Signed in as</p>
+        <p class="text-sm font-semibold text-white truncate">{{ admin?.name || 'Admin' }}</p>
+      </div>
+      <button
+        (click)="logout()"
+        class="w-full py-2 px-3 rounded-xl bg-slate-800 hover:bg-red-600 text-slate-200 hover:text-white text-sm font-semibold transition cursor-pointer"
+      >
+        Logout
+      </button>
     </div>
-    <div class="card">
-      <div class="card-label">Total Doctors</div>
-      <div class="card-number">{{ totalDoctors }}</div>
-      <div class="card-caption">Active doctors</div>
-    </div>
-   
-  </section>
+  </aside>
+
+  <!-- Main Content -->
+  <main class="flex-1 p-5 md:p-8 max-w-6xl w-full mx-auto space-y-6">
+    <header class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-6 flex flex-wrap items-center justify-between gap-4">
+      <div>
+        <h2 class="text-2xl font-bold text-slate-900">Admin Dashboard</h2>
+        <p class="text-sm text-slate-500 mt-0.5">
+          Multi-branch overview of patients, doctors, appointments, and billing.
+        </p>
+      </div>
+      <button
+        (click)="loadDashboardData(true)"
+        class="px-4 py-2 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-700 text-sm font-semibold border border-sky-200 transition cursor-pointer"
+      >
+        Refresh Stats
+      </button>
+    </header>
+
+    <!-- Stats Cards -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+      <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 border-l-4 border-l-sky-500">
+        <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Patients</p>
+        <p class="text-3xl font-bold text-slate-900 mt-2">{{ stats.totalPatients }}</p>
+        <p class="text-xs text-slate-500 mt-1">Registered users</p>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 border-l-4 border-l-cyan-500">
+        <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Doctors</p>
+        <p class="text-3xl font-bold text-slate-900 mt-2">{{ stats.totalDoctors }}</p>
+        <p class="text-xs text-slate-500 mt-1">{{ stats.totalLocations }} branches</p>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 border-l-4 border-l-amber-500">
+        <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Scheduled</p>
+        <p class="text-3xl font-bold text-slate-900 mt-2">{{ stats.scheduledAppointments }}</p>
+        <p class="text-xs text-slate-500 mt-1">Of {{ stats.totalAppointments }} total</p>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 border-l-4 border-l-emerald-500">
+        <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Completed</p>
+        <p class="text-3xl font-bold text-slate-900 mt-2">{{ stats.completedAppointments }}</p>
+        <p class="text-xs text-slate-500 mt-1">{{ stats.cancelledAppointments }} cancelled</p>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 border-l-4 border-l-indigo-500">
+        <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Revenue Paid</p>
+        <p class="text-3xl font-bold text-slate-900 mt-2">₹{{ stats.totalRevenuePaid }}</p>
+        <p class="text-xs text-slate-500 mt-1">₹{{ stats.pendingPayments }} pending</p>
+      </div>
+    </section>
+
+    <!-- Branch Overview -->
+    <section *ngIf="stats.branchStats.length > 0" class="space-y-3">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-semibold text-slate-900">Hospital Branches</h3>
+        <a routerLink="/management/location" class="text-xs font-semibold text-sky-600 hover:text-sky-700">
+          Manage branches →
+        </a>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div
+          *ngFor="let branch of stats.branchStats"
+          class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-4 flex items-center justify-between"
+        >
+          <div>
+            <p class="font-semibold text-slate-900 text-sm">{{ branch.name }}</p>
+            <p class="text-xs text-sky-700">{{ branch.city }}</p>
+          </div>
+          <div class="text-right text-xs text-slate-600">
+            <p><strong>{{ branch.doctorCount }}</strong> Doctors</p>
+            <p><strong>{{ branch.appointmentCount }}</strong> Visits</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Recent Appointments -->
+    <section class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+      <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+        <h3 class="font-semibold text-slate-900">Recent Appointments</h3>
+        <a routerLink="/management/appointment" class="text-xs font-semibold text-sky-600 hover:text-sky-700">
+          View all →
+        </a>
+      </div>
+
+      <div class="overflow-x-auto" *ngIf="recentAppointments.length > 0; else emptyState">
+        <table class="w-full text-sm text-left">
+          <thead class="bg-slate-50 text-slate-500 uppercase text-xs">
+            <tr>
+              <th class="px-5 py-3">Patient</th>
+              <th class="px-5 py-3">Doctor</th>
+              <th class="px-5 py-3">Branch</th>
+              <th class="px-5 py-3">Date & Slot</th>
+              <th class="px-5 py-3">Billing</th>
+              <th class="px-5 py-3">Status</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            <tr *ngFor="let app of recentAppointments" class="hover:bg-slate-50/70">
+              <td class="px-5 py-3 font-medium text-slate-900">{{ app.patientName }}</td>
+              <td class="px-5 py-3 text-slate-700">
+                {{ app.doctorName }}
+                <span class="text-xs text-slate-400">({{ app.doctorSpecialization }})</span>
+              </td>
+              <td class="px-5 py-3 text-slate-600 text-xs">
+                {{ app.locationName ? app.locationName + ' (' + app.locationCity + ')' : '—' }}
+              </td>
+              <td class="px-5 py-3 text-slate-600 whitespace-nowrap">
+                {{ app.date }} • {{ app.timeSlot }}
+              </td>
+              <td class="px-5 py-3">
+                <span
+                  class="inline-flex px-2 py-0.5 rounded-full text-xs font-semibold"
+                  [ngClass]="
+                    app.paymentStatus === 'Paid'
+                      ? 'bg-emerald-100 text-emerald-800'
+                      : 'bg-slate-100 text-slate-700'
+                  "
+                >
+                  ₹{{ app.doctorFee }} • {{ app.paymentStatus }}
+                </span>
+              </td>
+              <td class="px-5 py-3">
+                <span
+                  class="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold"
+                  [ngClass]="{
+                    'bg-amber-100 text-amber-800': app.status === 'Scheduled',
+                    'bg-emerald-100 text-emerald-800': app.status === 'Completed',
+                    'bg-rose-100 text-rose-800': app.status === 'Cancelled'
+                  }"
+                >
+                  {{ app.status }}
+                </span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <ng-template #emptyState>
+        <div class="p-6 text-center text-sm text-slate-500">
+          {{ loading ? 'Loading...' : 'No appointments scheduled yet.' }}
+        </div>
+      </ng-template>
+    </section>
+  </main>
 </div>

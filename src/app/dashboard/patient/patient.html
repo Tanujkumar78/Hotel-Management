@@ -1,31 +1,345 @@
-<div class="patient-dashboard">
-  <h2>Welcome, {{ patient.name }}</h2>
-  <p>Email: {{ patient.email }}</p>
+<div class="min-h-dvh bg-gradient-to-br from-slate-50 via-sky-50/50 to-cyan-50 p-4 md:p-8 print:bg-white print:p-0">
+  <div class="max-w-6xl mx-auto space-y-6">
+    <!-- Header -->
+    <header class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 flex flex-wrap items-center justify-between gap-4 print:hidden">
+      <div>
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-cyan-100 text-cyan-800">
+            Patient Portal
+          </span>
+          <span
+            *ngIf="patient?.patientProfile?.bloodGroup"
+            class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200"
+          >
+            Blood Group: {{ patient?.patientProfile?.bloodGroup }}
+          </span>
+        </div>
+        <h2 class="text-2xl font-bold text-slate-900 mt-1.5">
+          Welcome, {{ patient?.name || 'Patient' }}
+        </h2>
+        <p class="text-sm text-slate-500">
+          {{ patient?.email }}
+          <span *ngIf="patient?.patientProfile?.phone"> • {{ patient?.patientProfile?.phone }}</span>
+        </p>
+      </div>
 
-  <h3>Your Appointments</h3>
+      <div class="flex items-center gap-2.5">
+        <a
+          routerLink="/profile"
+          class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold transition"
+        >
+          Profile & Password
+        </a>
+        <button
+          (click)="logout()"
+          class="px-4 py-2 rounded-xl bg-rose-500 hover:bg-rose-600 text-white text-sm font-semibold shadow-sm transition cursor-pointer"
+        >
+          Logout
+        </button>
+      </div>
+    </header>
 
-  <table *ngIf="appointments.length > 0; else noData">
-    <thead>
-      <tr>
-        <th>Doctor</th>
-        <th>Date</th>
-        <th>Time Slot</th>
-        <th>Status</th>
-      </tr>
-    </thead>
-    <tbody>
-      <tr *ngFor="let app of appointments">
-        <td>{{ app.doctorName }}</td>
-        <td>{{ app.date }}</td>
-        <td>{{ app.timeSlot }}</td>
-        <td>{{ app.status }}</td>
-      </tr>
-    </tbody>
-  </table>
+    <!-- Book New Appointment -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 space-y-4 print:hidden">
+      <h3 class="text-lg font-semibold text-slate-900">Book an Appointment</h3>
 
-  <ng-template #noData>
-    <p>No appointments found.</p>
-  </ng-template>
+      <form (ngSubmit)="bookAppointment()" class="space-y-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Hospital Branch</label>
+            <select
+              [(ngModel)]="selectedLocationId"
+              name="locationId"
+              (change)="onLocationChange()"
+              class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-sky-400"
+            >
+              <option value="">All Branches</option>
+              <option *ngFor="let loc of locations" [value]="loc.id">
+                {{ loc.name }} ({{ loc.city }})
+              </option>
+            </select>
+          </div>
 
-  <button (click)="logout()">Logout</button>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Doctor *</label>
+            <select
+              [(ngModel)]="booking.doctorId"
+              name="doctorId"
+              (change)="onDoctorOrDateChange()"
+              required
+              class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-sky-400"
+            >
+              <option value="">Select Doctor</option>
+              <option *ngFor="let doc of filteredDoctors" [value]="doc.id">
+                {{ doc.name }} ({{ doc.specialization }})
+              </option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Date *</label>
+            <input
+              type="date"
+              [(ngModel)]="booking.date"
+              name="date"
+              [min]="minDate"
+              (change)="onDoctorOrDateChange()"
+              required
+              class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-sky-400"
+            />
+          </div>
+
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Reason / Notes</label>
+            <input
+              type="text"
+              [(ngModel)]="booking.notes"
+              name="notes"
+              placeholder="Optional symptoms..."
+              class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-sky-400"
+            />
+          </div>
+        </div>
+
+        <div
+          *ngIf="selectedDoctor"
+          class="rounded-xl bg-sky-50 border border-sky-200 px-4 py-3 text-sm text-sky-900 flex flex-wrap gap-5"
+        >
+          <span><strong>Specialization:</strong> {{ selectedDoctor.specialization }}</span>
+          <span><strong>Fee:</strong> ₹{{ selectedDoctor.fee }}</span>
+          <span *ngIf="selectedDoctor.locationName">
+            <strong>Branch:</strong> {{ selectedDoctor.locationName }} ({{ selectedDoctor.locationCity }})
+          </span>
+          <span>
+            <strong>Working Days:</strong> {{ selectedDoctor.workingDays.join(', ') }}
+          </span>
+        </div>
+
+        <!-- Live Slot Availability -->
+        <div *ngIf="booking.doctorId && booking.date" class="space-y-2">
+          <div class="flex items-center justify-between">
+            <label class="text-xs font-semibold uppercase tracking-wider text-slate-500">
+              Select Time Slot *
+            </label>
+            <span *ngIf="checkingAvailability" class="text-xs text-sky-600">
+              Checking doctor availability...
+            </span>
+          </div>
+
+          <div
+            *ngIf="availability && !availability.available"
+            class="rounded-xl bg-amber-50 border border-amber-200 px-4 py-3 text-sm text-amber-800"
+          >
+            {{ availability.reason }} (Working days: {{ availability.workingDays.join(', ') }})
+          </div>
+
+          <div
+            *ngIf="availability && availability.available"
+            class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-2"
+          >
+            <button
+              type="button"
+              *ngFor="let slot of availability.allSlots"
+              [disabled]="isSlotBooked(slot)"
+              (click)="selectSlot(slot)"
+              class="px-3 py-2 rounded-xl text-xs font-semibold border transition cursor-pointer"
+              [ngClass]="{
+                'bg-slate-100 text-slate-400 border-slate-200 line-through cursor-not-allowed': isSlotBooked(slot),
+                'bg-sky-600 text-white border-sky-600 shadow-sm': booking.timeSlot === slot,
+                'bg-white hover:bg-sky-50 text-slate-700 border-slate-200': !isSlotBooked(slot) && booking.timeSlot !== slot
+              }"
+            >
+              {{ slot }}
+            </button>
+          </div>
+        </div>
+
+        <div class="flex justify-end">
+          <button
+            type="submit"
+            [disabled]="submitting || !booking.timeSlot"
+            class="px-6 py-2.5 rounded-xl bg-gradient-to-r from-sky-600 to-cyan-600 hover:from-sky-500 hover:to-cyan-500 text-white text-sm font-semibold shadow-sm transition disabled:opacity-50 cursor-pointer"
+          >
+            {{ submitting ? 'Booking...' : 'Book Appointment' }}
+          </button>
+        </div>
+      </form>
+    </section>
+
+    <!-- Appointment History -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden print:hidden">
+      <div class="px-6 py-4 border-b border-slate-100">
+        <h3 class="font-semibold text-slate-900">Your Appointments & Billing</h3>
+      </div>
+
+      <div class="overflow-x-auto" *ngIf="appointments.length > 0; else noData">
+        <table class="w-full text-sm text-left">
+          <thead class="bg-gradient-to-r from-sky-600 to-cyan-600 text-white text-xs uppercase">
+            <tr>
+              <th class="px-4 py-3">Doctor</th>
+              <th class="px-4 py-3">Branch</th>
+              <th class="px-4 py-3">Date & Slot</th>
+              <th class="px-4 py-3">Status</th>
+              <th class="px-4 py-3">Billing</th>
+              <th class="px-4 py-3">Prescription</th>
+              <th class="px-4 py-3 text-right">Actions</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            <tr *ngFor="let app of appointments" class="hover:bg-sky-50/40">
+              <td class="px-4 py-3">
+                <div class="font-semibold text-slate-900">{{ app.doctorName }}</div>
+                <div class="text-xs text-slate-500">{{ app.doctorSpecialization }}</div>
+              </td>
+              <td class="px-4 py-3 text-xs text-slate-600">
+                {{ app.locationName ? app.locationName + ' (' + app.locationCity + ')' : '—' }}
+              </td>
+              <td class="px-4 py-3 text-slate-700 whitespace-nowrap">
+                {{ app.date }} • {{ app.timeSlot }}
+              </td>
+              <td class="px-4 py-3">
+                <span
+                  class="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold"
+                  [ngClass]="{
+                    'bg-amber-100 text-amber-800': app.status === 'Scheduled',
+                    'bg-emerald-100 text-emerald-800': app.status === 'Completed',
+                    'bg-rose-100 text-rose-800': app.status === 'Cancelled'
+                  }"
+                >
+                  {{ app.status }}
+                </span>
+              </td>
+              <td class="px-4 py-3 whitespace-nowrap">
+                <div class="flex items-center gap-2">
+                  <span
+                    class="inline-flex px-2 py-0.5 rounded-full text-xs font-semibold"
+                    [ngClass]="
+                      app.paymentStatus === 'Paid'
+                        ? 'bg-emerald-100 text-emerald-800'
+                        : 'bg-amber-50 text-amber-700 border border-amber-200'
+                    "
+                  >
+                    ₹{{ app.doctorFee }} • {{ app.paymentStatus }}
+                  </span>
+                  <button
+                    *ngIf="app.paymentStatus === 'Pending' && app.status !== 'Cancelled'"
+                    (click)="payAppointment(app)"
+                    class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold cursor-pointer"
+                  >
+                    Pay Now
+                  </button>
+                </div>
+              </td>
+              <td class="px-4 py-3">
+                <button
+                  *ngIf="app.hasPrescription"
+                  (click)="openPrescription(app)"
+                  class="px-2.5 py-1 rounded-lg bg-sky-100 hover:bg-sky-200 text-sky-800 text-xs font-semibold cursor-pointer"
+                >
+                  View / Print Rx
+                </button>
+                <span *ngIf="!app.hasPrescription" class="text-xs text-slate-400">Not issued</span>
+              </td>
+              <td class="px-4 py-3 text-right">
+                <button
+                  *ngIf="app.status === 'Scheduled'"
+                  (click)="cancelAppointment(app)"
+                  class="px-3 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold border border-rose-200 cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <span *ngIf="app.status !== 'Scheduled'" class="text-xs text-slate-400">—</span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <ng-template #noData>
+        <div class="p-8 text-center text-sm text-slate-500">
+          {{ loading ? 'Loading appointments...' : 'No appointments found. Book one above!' }}
+        </div>
+      </ng-template>
+    </section>
+  </div>
+</div>
+
+<!-- Printable Prescription Modal -->
+<div
+  *ngIf="activePrescription"
+  class="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4 print:static print:bg-white print:p-0"
+  (click)="closePrescription()"
+>
+  <div
+    class="w-full max-w-2xl rounded-2xl bg-white border border-slate-200 shadow-2xl p-6 space-y-4 animate-modal-enter print:shadow-none print:border-0"
+    (click)="$event.stopPropagation()"
+  >
+    <div class="flex items-start justify-between border-b border-slate-200 pb-4">
+      <div>
+        <span class="text-xs font-bold uppercase tracking-wider text-sky-600">CarePortal Prescription</span>
+        <h3 class="text-xl font-bold text-slate-900 mt-0.5">
+          {{ activePrescription.doctorName }}
+        </h3>
+        <p class="text-xs text-slate-500">
+          {{ activePrescription.doctorSpecialization }}
+          <span *ngIf="activePrescription.locationName"> • {{ activePrescription.locationName }}</span>
+        </p>
+      </div>
+      <div class="text-right text-xs text-slate-600">
+        <p><strong>Patient:</strong> {{ activePrescription.patientName }}</p>
+        <p><strong>Visit:</strong> {{ activePrescription.appointmentDate }} ({{ activePrescription.timeSlot }})</p>
+      </div>
+    </div>
+
+    <div>
+      <p class="text-xs font-semibold uppercase text-slate-400">Diagnosis</p>
+      <p class="text-sm font-medium text-slate-900 mt-1">{{ activePrescription.diagnosis }}</p>
+    </div>
+
+    <div>
+      <p class="text-xs font-semibold uppercase text-slate-400 mb-2">Medications</p>
+      <table class="w-full text-xs border border-slate-200 rounded-xl overflow-hidden">
+        <thead class="bg-slate-50 text-slate-600">
+          <tr>
+            <th class="px-3 py-2 text-left">Medicine</th>
+            <th class="px-3 py-2 text-left">Dosage</th>
+            <th class="px-3 py-2 text-left">Duration</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+          <tr *ngFor="let med of activePrescription.medications">
+            <td class="px-3 py-2 font-semibold text-slate-900">{{ med.name }}</td>
+            <td class="px-3 py-2 text-slate-700">{{ med.dosage }}</td>
+            <td class="px-3 py-2 text-slate-700">{{ med.duration }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div *ngIf="activePrescription.advice" class="text-sm text-slate-700">
+      <span class="text-xs font-semibold uppercase text-slate-400 block">Doctor Advice</span>
+      {{ activePrescription.advice }}
+    </div>
+
+    <div *ngIf="activePrescription.followUpDate" class="text-xs text-sky-700 font-semibold">
+      Recommended Follow-up: {{ activePrescription.followUpDate }}
+    </div>
+
+    <div class="pt-4 border-t border-slate-100 flex justify-end gap-2.5 print:hidden">
+      <button
+        type="button"
+        (click)="printPrescription()"
+        class="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-sm font-semibold cursor-pointer"
+      >
+        Print / Save PDF
+      </button>
+      <button
+        type="button"
+        (click)="closePrescription()"
+        class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold cursor-pointer"
+      >
+        Close
+      </button>
+    </div>
+  </div>
 </div>

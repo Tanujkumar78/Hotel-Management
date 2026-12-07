@@ -1,37 +1,62 @@
-import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
+import { Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
+import { environment } from '../../environments/environment';
+import {
+  CreateDoctorPayload,
+  Doctor,
+  DoctorLeave,
+  DoctorScheduleResponse,
+} from '../core/models/hospital.models';
 
 @Injectable({
   providedIn: 'root',
 })
 export class DoctorService {
-  private apiUrl = 'https://db-json-hospital.onrender.com/doctors';
+  private readonly apiUrl = `${environment.apiUrl}/doctors`;
 
-  constructor(private http: HttpClient) {}
+  constructor(private readonly http: HttpClient) {}
 
-
-  getDoctors(): Observable<any[]> {
-    return this.http.get<any[]>(this.apiUrl);
+  getDoctors(locationId?: string): Observable<Doctor[]> {
+    const query = locationId ? `?locationId=${locationId}` : '';
+    return this.http.get<Doctor[]>(`${this.apiUrl}${query}`);
   }
 
-
-  addDoctor(doctor: any): Observable<any> {
-    return this.http.post(this.apiUrl, doctor);
+  getDoctorById(id: string): Observable<Doctor> {
+    return this.http.get<Doctor>(`${this.apiUrl}/${id}`);
   }
 
- 
-  getDoctorById(id: string): Observable<any> {
-    return this.http.get(`${this.apiUrl}/${id}`);
+  addDoctor(doctor: CreateDoctorPayload): Observable<Doctor> {
+    return this.http.post<Doctor>(this.apiUrl, doctor);
   }
 
- 
-  updateDoctor(id: string, doctor: any): Observable<any> {
-    return this.http.put(`${this.apiUrl}/${id}`, doctor);
+  updateDoctor(id: string, doctor: Partial<CreateDoctorPayload>): Observable<Doctor> {
+    return this.http.patch<Doctor>(`${this.apiUrl}/${id}`, doctor);
   }
 
- 
-  deleteDoctor(id: string): Observable<any> {
-    return this.http.delete(`${this.apiUrl}/${id}`);
+  deleteDoctor(id: string): Observable<{ deleted: boolean; id: string }> {
+    return this.http.delete<{ deleted: boolean; id: string }>(`${this.apiUrl}/${id}`);
+  }
+
+  getMySchedule(): Observable<DoctorScheduleResponse> {
+    return this.http.get<DoctorScheduleResponse>(`${this.apiUrl}/me/schedule`);
+  }
+
+  updateMySchedule(payload: {
+    workingDays: string[];
+    startTime?: string;
+    endTime?: string;
+  }): Observable<Doctor> {
+    return this.http.patch<Doctor>(`${this.apiUrl}/me/schedule`, payload);
+  }
+
+  addLeave(payload: { date: string; reason?: string }): Observable<DoctorLeave> {
+    return this.http.post<DoctorLeave>(`${this.apiUrl}/me/leaves`, payload);
+  }
+
+  removeLeave(leaveId: string): Observable<{ deleted: boolean; id: string }> {
+    return this.http.delete<{ deleted: boolean; id: string }>(
+      `${this.apiUrl}/me/leaves/${leaveId}`,
+    );
   }
 }

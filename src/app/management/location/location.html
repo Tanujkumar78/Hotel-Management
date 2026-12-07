@@ -1,0 +1,255 @@
+<div class="min-h-dvh bg-gradient-to-br from-slate-50 via-sky-50/50 to-cyan-50 p-4 md:p-8">
+  <div class="max-w-6xl mx-auto space-y-6">
+    <!-- Top Bar -->
+    <div class="flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <a
+          routerLink="/dashboard/admin"
+          class="inline-flex items-center px-3.5 py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-sm font-semibold shadow-sm transition"
+        >
+          ← Back
+        </a>
+        <div>
+          <h2 class="text-2xl font-bold text-slate-900">Hospital Locations</h2>
+          <p class="text-xs text-slate-500">Manage hospital branches, cities, and contact info</p>
+        </div>
+      </div>
+
+      <input
+        type="text"
+        [(ngModel)]="searchTerm"
+        placeholder="Search branch or city..."
+        class="w-full sm:w-64 px-4 py-2 rounded-xl bg-white border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-sky-400"
+      />
+    </div>
+
+    <!-- Add Location Form -->
+    <form
+      (ngSubmit)="addLocation()"
+      class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"
+    >
+      <div>
+        <label class="block text-xs font-medium text-slate-600 mb-1">Branch Name *</label>
+        <input
+          type="text"
+          [(ngModel)]="newLocation.name"
+          name="name"
+          placeholder="CarePortal West Campus"
+          required
+          class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-sky-400"
+        />
+      </div>
+
+      <div>
+        <label class="block text-xs font-medium text-slate-600 mb-1">City *</label>
+        <input
+          type="text"
+          [(ngModel)]="newLocation.city"
+          name="city"
+          placeholder="Mumbai"
+          required
+          class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-sky-400"
+        />
+      </div>
+
+      <div>
+        <label class="block text-xs font-medium text-slate-600 mb-1">Phone</label>
+        <input
+          type="text"
+          [(ngModel)]="newLocation.phone"
+          name="phone"
+          placeholder="022-40001234"
+          class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-sky-400"
+        />
+      </div>
+
+      <div>
+        <label class="block text-xs font-medium text-slate-600 mb-1">Status</label>
+        <select
+          [(ngModel)]="newLocation.isActive"
+          name="isActive"
+          class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-sky-400"
+        >
+          <option [ngValue]="true">Active</option>
+          <option [ngValue]="false">Inactive</option>
+        </select>
+      </div>
+
+      <div class="sm:col-span-2 lg:col-span-3">
+        <label class="block text-xs font-medium text-slate-600 mb-1">Full Address *</label>
+        <input
+          type="text"
+          [(ngModel)]="newLocation.address"
+          name="address"
+          placeholder="Street, Landmark, PIN Code"
+          required
+          class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-sky-400"
+        />
+      </div>
+
+      <div class="flex items-end">
+        <button
+          type="submit"
+          [disabled]="submitting"
+          class="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-sky-600 to-cyan-600 hover:from-sky-500 hover:to-cyan-500 text-white text-sm font-semibold shadow-sm transition disabled:opacity-60 cursor-pointer"
+        >
+          {{ submitting ? 'Adding...' : 'Add Location' }}
+        </button>
+      </div>
+    </form>
+
+    <!-- Locations Table -->
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      <div class="overflow-x-auto" *ngIf="filteredLocations.length > 0; else emptyLocs">
+        <table class="w-full text-sm text-left">
+          <thead class="bg-gradient-to-r from-sky-600 to-cyan-600 text-white text-xs uppercase">
+            <tr>
+              <th class="px-4 py-3">#</th>
+              <th class="px-4 py-3">Branch</th>
+              <th class="px-4 py-3">City</th>
+              <th class="px-4 py-3">Address</th>
+              <th class="px-4 py-3">Phone</th>
+              <th class="px-4 py-3">Doctors</th>
+              <th class="px-4 py-3">Visits</th>
+              <th class="px-4 py-3">Status</th>
+              <th class="px-4 py-3 text-right">Actions</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            <tr *ngFor="let loc of filteredLocations; let i = index" class="hover:bg-sky-50/40">
+              <td class="px-4 py-3 text-slate-500">{{ i + 1 }}</td>
+              <td class="px-4 py-3 font-semibold text-slate-900">{{ loc.name }}</td>
+              <td class="px-4 py-3 text-sky-700 font-medium">{{ loc.city }}</td>
+              <td class="px-4 py-3 text-slate-600 max-w-xs">{{ loc.address }}</td>
+              <td class="px-4 py-3 text-slate-600 whitespace-nowrap">{{ loc.phone || '—' }}</td>
+              <td class="px-4 py-3 font-medium text-slate-800">{{ loc.doctorCount ?? 0 }}</td>
+              <td class="px-4 py-3 font-medium text-slate-800">{{ loc.appointmentCount ?? 0 }}</td>
+              <td class="px-4 py-3">
+                <span
+                  class="px-2.5 py-0.5 rounded-full text-xs font-semibold"
+                  [ngClass]="
+                    loc.isActive
+                      ? 'bg-emerald-100 text-emerald-800'
+                      : 'bg-slate-200 text-slate-700'
+                  "
+                >
+                  {{ loc.isActive ? 'Active' : 'Inactive' }}
+                </span>
+              </td>
+              <td class="px-4 py-3 text-right space-x-2 whitespace-nowrap">
+                <button
+                  (click)="openEdit(loc)"
+                  class="px-3 py-1 rounded-lg bg-sky-100 hover:bg-sky-200 text-sky-800 text-xs font-semibold transition cursor-pointer"
+                >
+                  Edit
+                </button>
+                <button
+                  (click)="deleteLocation(loc)"
+                  class="px-3 py-1 rounded-lg bg-rose-500 hover:bg-rose-600 text-white text-xs font-semibold transition cursor-pointer"
+                >
+                  Delete
+                </button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <ng-template #emptyLocs>
+        <div class="p-8 text-center text-sm text-slate-500">
+          {{ loading ? 'Loading hospital locations...' : 'No hospital locations found.' }}
+        </div>
+      </ng-template>
+    </div>
+  </div>
+</div>
+
+<!-- Edit Location Modal -->
+<div
+  *ngIf="editingLocation"
+  class="fixed inset-0 z-50 bg-slate-950/55 backdrop-blur-sm flex items-center justify-center p-4"
+  (click)="closeEdit()"
+>
+  <div
+    class="w-full max-w-lg rounded-2xl bg-white border border-slate-200 shadow-2xl p-6 animate-modal-enter"
+    (click)="$event.stopPropagation()"
+  >
+    <h3 class="text-lg font-bold text-slate-900 mb-4">Edit Hospital Location</h3>
+
+    <form (ngSubmit)="saveEdit()" class="space-y-3.5">
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">Branch Name</label>
+          <input
+            type="text"
+            [(ngModel)]="editForm.name"
+            name="editName"
+            required
+            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-sky-400"
+          />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">City</label>
+          <input
+            type="text"
+            [(ngModel)]="editForm.city"
+            name="editCity"
+            required
+            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-sky-400"
+          />
+        </div>
+      </div>
+
+      <div>
+        <label class="block text-xs font-medium text-slate-600 mb-1">Address</label>
+        <input
+          type="text"
+          [(ngModel)]="editForm.address"
+          name="editAddress"
+          required
+          class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-sky-400"
+        />
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">Phone</label>
+          <input
+            type="text"
+            [(ngModel)]="editForm.phone"
+            name="editPhone"
+            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-sky-400"
+          />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">Status</label>
+          <select
+            [(ngModel)]="editForm.isActive"
+            name="editActive"
+            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-sky-400"
+          >
+            <option [ngValue]="true">Active</option>
+            <option [ngValue]="false">Inactive</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="pt-3 flex justify-end gap-2.5">
+        <button
+          type="button"
+          (click)="closeEdit()"
+          class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold cursor-pointer"
+        >
+          Cancel
+        </button>
+        <button
+          type="submit"
+          [disabled]="savingEdit"
+          class="px-5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-sm font-semibold cursor-pointer disabled:opacity-60"
+        >
+          {{ savingEdit ? 'Saving...' : 'Save Changes' }}
+        </button>
+      </div>
+    </form>
+  </div>
+</div>

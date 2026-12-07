@@ -1,16 +1,99 @@
-<div class="auth-bg">
-  <video class="bg-video" autoplay muted loop playsinline>
-    <source src="https://videos.pexels.com/video-files/6998652/6998652-hd_1080_1920_25fps.mp4" type="video/mp4" />
+<div class="relative min-h-dvh w-full flex items-center justify-center p-4 overflow-hidden bg-slate-950">
+  <video
+    class="fixed inset-0 w-full h-full object-cover blur-[2px] brightness-75 pointer-events-none"
+    autoplay
+    muted
+    loop
+    playsinline
+  >
+    <source
+      src="https://videos.pexels.com/video-files/6998652/6998652-hd_1080_1920_25fps.mp4"
+      type="video/mp4"
+    />
   </video>
-  <div class="bg-overlay"></div>
-</div>
-<div class="login-container">
-  <h2>Login</h2>
-  <form (ngSubmit)="login()">
-    <input type="email" [(ngModel)]="email" name="email" placeholder="Email" required>
-    <input type="password" [(ngModel)]="password" name="password" placeholder="Password" required>
-    <button type="submit">Login</button>
-    <p class="error">{{errorMessage}}</p>
-  </form>
-  <p>Don't have an account? <a (click)="go_to_register_page()">Register</a></p>
+  <div
+    class="fixed inset-0 bg-gradient-to-br from-slate-950/75 via-slate-900/65 to-sky-950/70 pointer-events-none"
+  ></div>
+
+  <div
+    class="relative z-10 w-full max-w-md rounded-2xl bg-slate-900/70 backdrop-blur-xl border border-white/15 shadow-2xl p-7 text-slate-100"
+  >
+    <div class="text-center mb-6">
+      <span
+        class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-sky-500/15 text-sky-300 border border-sky-400/25 mb-3"
+      >
+        Hospital Management System
+      </span>
+      <h2 class="text-2xl font-bold tracking-tight text-white">Welcome Back</h2>
+      <p class="text-sm text-slate-300 mt-1">Sign in to access your portal</p>
+    </div>
+
+    <form (ngSubmit)="login()" class="space-y-4">
+      <div>
+        <label class="block text-xs font-medium text-slate-300 mb-1.5">Email Address</label>
+        <input
+          type="email"
+          [(ngModel)]="email"
+          name="email"
+          placeholder="you@hospital.com"
+          required
+          class="w-full px-4 py-2.5 rounded-xl bg-white/10 border border-white/20 text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-400 focus:border-transparent transition"
+        />
+      </div>
+
+      <div>
+        <label class="block text-xs font-medium text-slate-300 mb-1.5">Password</label>
+        <input
+          type="password"
+          [(ngModel)]="password"
+          name="password"
+          placeholder="••••••••"
+          required
+          class="w-full px-4 py-2.5 rounded-xl bg-white/10 border border-white/20 text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-400 focus:border-transparent transition"
+        />
+      </div>
+
+      <button
+        type="submit"
+        [disabled]="loading"
+        class="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-sky-500 to-cyan-500 hover:from-sky-400 hover:to-cyan-400 text-white font-semibold shadow-lg shadow-sky-900/40 transition disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
+      >
+        {{ loading ? 'Signing in...' : 'Sign In' }}
+      </button>
+    </form>
+
+    <p class="text-center text-sm text-slate-300 mt-5">
+      Don't have an account?
+      <a routerLink="/auth/register" class="text-sky-300 hover:text-sky-200 font-semibold ml-1">
+        Register
+      </a>
+    </p>
+
+    <div class="mt-5 pt-4 border-t border-white/10">
+      <p class="text-xs text-slate-400 text-center mb-2">Quick Demo Login</p>
+      <div class="grid grid-cols-3 gap-2">
+        <button
+          type="button"
+          (click)="fillDemo('admin@hospital.com', 'Admin@123')"
+          class="text-xs py-1.5 px-2 rounded-lg bg-white/10 hover:bg-white/20 text-slate-200 border border-white/10 transition cursor-pointer"
+        >
+          Admin
+        </button>
+        <button
+          type="button"
+          (click)="fillDemo('doctor@hospital.com', 'Doctor@123')"
+          class="text-xs py-1.5 px-2 rounded-lg bg-white/10 hover:bg-white/20 text-slate-200 border border-white/10 transition cursor-pointer"
+        >
+          Doctor
+        </button>
+        <button
+          type="button"
+          (click)="fillDemo('patient@hospital.com', 'Patient@123')"
+          class="text-xs py-1.5 px-2 rounded-lg bg-white/10 hover:bg-white/20 text-slate-200 border border-white/10 transition cursor-pointer"
+        >
+          Patient
+        </button>
+      </div>
+    </div>
+  </div>
 </div>
