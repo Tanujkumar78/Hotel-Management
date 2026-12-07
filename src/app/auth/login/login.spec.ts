@@ -11,7 +11,7 @@ describe('LoginComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [FormsModule, RouterTestingModule],
-      declarations: [ LoginComponent ]
+      declarations: [LoginComponent]
     }).compileComponents();
   });
 

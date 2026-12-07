@@ -30,11 +30,6 @@ export class LoginComponent implements OnInit {
     }
   }
 
-  // fillDemo(email: string, password: string): void {
-  //   this.email = email;
-  //   this.password = password;
-  // }
-
   login(): void {
     if (!this.email.trim() || !this.password) {
       this.notification.warning('Please enter both email and password.', 'Missing Fields');
